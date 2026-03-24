@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>装修估价器 | ART CREATION DESIGN & BUILD</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: '#1F4E79',
+        'primary-dark': '#163a5c',
+        'primary-light': '#2a6ba3',
+        accent: '#E8F0FE',
+      }
+    }
+  }
+}
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap');
+* { font-family: 'Noto Sans SC', sans-serif; -webkit-tap-highlight-color: transparent; }
+html { scroll-behavior: smooth; }
+body { background: #f0f4f8; }
+
+/* Step transitions */
+.step-panel { display: none; opacity: 0; transform: translateY(20px); }
+.step-panel.active { display: block; animation: fadeInUp 0.4s ease forwards; }
+@keyframes fadeInUp { to { opacity: 1; transform: translateY(0); } }
+
+/* Progress bar */
+.progress-dot { transition: all 0.3s ease; }
+.progress-dot.completed { background: #1F4E79; color: white; box-shadow: 0 0 0 4px rgba(31,78,121,0.2); }
+.progress-dot.current { background: #1F4E79; color: white; box-shadow: 0 0 0 4px rgba(31,78,121,0.3); transform: scale(1.1); }
+.progress-line { transition: background 0.5s ease; }
+
+/* Category card */
+.category-card { transition: all 0.2s ease; }
+.category-card:hover { box-shadow: 0 4px 15px rgba(31,78,121,0.15); }
+
+/* Checkbox styling */
+.custom-check { position: relative; }
+.custom-check input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; border: 2px solid #cbd5e1; border-radius: 6px; cursor: pointer; transition: all 0.2s; flex-shrink: 0; }
+.custom-check input[type="checkbox"]:checked { background: #1F4E79; border-color: #1F4E79; }
+.custom-check input[type="checkbox"]:checked::after { content: '✓'; position: absolute; top: 50%; left: 11px; transform: translate(-50%, -50%); color: white; font-size: 14px; font-weight: bold; }
+
+/* Sub-option slide */
+.sub-options { max-height: 0; overflow: hidden; transition: max-height 0.3s ease, padding 0.3s ease; }
+.sub-options.open { max-height: 200px; padding-top: 8px; }
+
+/* Size preset buttons */
+.size-btn { transition: all 0.15s ease; }
+.size-btn.active { background: #1F4E79; color: white; }
+
+/* Estimate row animation */
+.estimate-row { animation: slideIn 0.3s ease forwards; opacity: 0; }
+@keyframes slideIn { to { opacity: 1; transform: translateX(0); } }
+
+/* Button hover */
+.btn-primary { transition: all 0.2s ease; }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(31,78,121,0.3); }
+.btn-primary:active { transform: translateY(0); }
+
+/* Pulse animation for CTA */
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(31,78,121,0.4); } 50% { box-shadow: 0 0 0 10px rgba(31,78,121,0); } }
+.pulse-btn { animation: pulse 2s infinite; }
+
+/* Success checkmark */
+@keyframes checkDraw { to { stroke-dashoffset: 0; } }
+@keyframes circleScale { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.success-circle { animation: circleScale 0.4s ease forwards; }
+.success-check { stroke-dasharray: 50; stroke-dashoffset: 50; animation: checkDraw 0.5s ease 0.3s forwards; }
+
+/* Number input */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { opacity: 1; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: #1F4E79; border-radius: 4px; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- Header -->
+<header class="bg-primary text-white sticky top-0 z-50 shadow-lg">
+  <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-bold tracking-wide">ART CREATION</h1>
+      <p class="text-xs text-blue-200 -mt-0.5">DESIGN & BUILD</p>
+    </div>
+    <div class="text-right">
+      <p class="text-xs text-blue-200">顾问：Alvin</p>
+    </div>
+  </div>
+</header>
+
+<!-- Progress Bar -->
+<div class="bg-white shadow-sm sticky top-[52px] z-40">
+  <div class="max-w-lg mx-auto px-6 py-3">
+    <div class="flex items-center justify-between relative">
+      <div class="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 -translate-y-1/2 z-0">
+        <div id="progressFill" class="h-full bg-primary progress-line" style="width: 0%"></div>
+      </div>
+      <div class="progress-dot current w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold z-10 bg-white border-2 border-gray-300 text-gray-400" data-step="1">1</div>
+      <div class="progress-dot w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold z-10 bg-white border-2 border-gray-300 text-gray-400" data-step="2">2</div>
+      <div class="progress-dot w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold z-10 bg-white border-2 border-gray-300 text-gray-400" data-step="3">3</div>
+      <div class="progress-dot w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold z-10 bg-white border-2 border-gray-300 text-gray-400" data-step="4">4</div>
+    </div>
+    <div class="flex justify-between mt-1">
+      <span class="text-[10px] text-gray-500 w-8 text-center">房屋</span>
+      <span class="text-[10px] text-gray-500 w-8 text-center">项目</span>
+      <span class="text-[10px] text-gray-500 w-8 text-center">估价</span>
+      <span class="text-[10px] text-gray-500 w-8 text-center">联系</span>
+    </div>
+  </div>
+</div>
+
+<!-- Main Content -->
+<main class="max-w-lg mx-auto px-4 py-4 pb-24">
+
+  <!-- Step 1: House Info -->
+  <div class="step-panel active" id="step1">
+    <div class="bg-white rounded-2xl shadow-sm p-5 mb-4">
+      <h2 class="text-lg font-semibold text-primary mb-1">🏠 房屋基本信息</h2>
+      <p class="text-sm text-gray-400 mb-5">请填写您的房屋资料</p>
+
+      <!-- House Type -->
+      <div class="mb-5">
+        <label class="block text-sm font-medium text-gray-700 mb-2">房屋类型 <span class="text-red-400">*</span></label>
+        <select id="houseType" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+          <option value="">请选择房屋类型</option>
+          <option value="single_storey">单层排屋</option>
+          <option value="double_storey">双层排屋</option>
+          <option value="semi_d">半独立式</option>
+          <option value="bungalow">独立式 / Bungalow</option>
+          <option value="condo">公寓 / Condo</option>
+        </select>
+      </div>
+
+      <!-- House Size -->
+      <div class="mb-5">
+        <label class="block text-sm font-medium text-gray-700 mb-2">大概面积 (sqft) <span class="text-red-400">*</span></label>
+        <div class="flex flex-wrap gap-2 mb-2">
+          <button onclick="setSize(800)" class="size-btn px-3 py-1.5 text-xs rounded-full border border-gray-200 bg-gray-50 text-gray-600">800</button>
+          <button onclick="setSize(1000)" class="size-btn px-3 py-1.5 text-xs rounded-full border border-gray-200 bg-gray-50 text-gray-600">1,000</button>
+          <button onclick="setSize(1200)" class="size-btn px-3 py-1.5 text-xs rounded-full border border-gray-200 bg-gray-50 text-gray-600">1,200</button>
+          <button onclick="setSize(1400)" class="size-btn px-3 py-1.5 text-xs rounded-full border border-gray-200 bg-gray-50 text-gray-600">1,400</button>
+          <button onclick="setSize(1800)" class="size-btn px-3 py-1.5 text-xs rounded-full border border-gray-200 bg-gray-50 text-gray-600">1,800</button>
+          <button onclick="setSize(2200)" class="size-btn px-3 py-1.5 text-xs rounded-full border border-gray-200 bg-gray-50 text-gray-600">2,200+</button>
+        </div>
+        <input type="number" id="houseSize" placeholder="输入面积 sqft" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+      </div>
+
+      <!-- Area -->
+      <div class="mb-2">
+        <label class="block text-sm font-medium text-gray-700 mb-2">地区 <span class="text-red-400">*</span></label>
+        <select id="area" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+          <option value="">请选择地区</option>
+          <option value="Johor Bahru">Johor Bahru</option>
+          <option value="Iskandar Puteri">Iskandar Puteri</option>
+          <option value="Kulai">Kulai</option>
+          <option value="Pasir Gudang">Pasir Gudang</option>
+          <option value="Pontian">Pontian</option>
+          <option value="Kota Tinggi">Kota Tinggi</option>
+          <option value="其他">其他</option>
+        </select>
+      </div>
+    </div>
+
+    <button onclick="goToStep(2)" class="btn-primary w-full bg-primary text-white py-3.5 rounded-xl font-semibold text-sm shadow-md">
+      下一步：选择装修项目 →
+    </button>
+  </div>
+
+  <!-- Step 2: Select Items -->
+  <div class="step-panel" id="step2">
+    <div class="mb-4">
+      <h2 class="text-lg font-semibold text-primary mb-1">📋 选择装修项目</h2>
+      <p class="text-sm text-gray-400 mb-4">勾选您需要的装修项目</p>
+
+      <!-- A. Extension -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">🏗️ A. 扩建工程</h3>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="ext_rear" onchange="toggleSub(this, 'sub_ext_rear')">
+              <span class="text-sm text-gray-700">后院扩建</span>
+            </label>
+            <div id="sub_ext_rear" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="ext_rear_sqft" placeholder="面积" class="w-24 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">sqft</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="ext_balcony" onchange="toggleSub(this, 'sub_ext_balcony')">
+              <span class="text-sm text-gray-700">阳台扩建</span>
+            </label>
+            <div id="sub_ext_balcony" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="ext_balcony_sqft" placeholder="面积" class="w-24 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">sqft</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="ext_bathroom">
+              <span class="text-sm text-gray-700">厕所扩建</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- B. Floor Tiles -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">🧱 B. 地砖工程</h3>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="floor_living" onchange="toggleSub(this, 'sub_floor_living')">
+              <span class="text-sm text-gray-700">客厅/饭厅地砖翻新</span>
+            </label>
+            <div id="sub_floor_living" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="floor_living_sqft" placeholder="面积(自动)" class="w-28 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">sqft</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="floor_porch" onchange="toggleSub(this, 'sub_floor_porch')">
+              <span class="text-sm text-gray-700">车房地砖</span>
+            </label>
+            <div id="sub_floor_porch" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="floor_porch_sqft" placeholder="面积" class="w-28 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">sqft</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="floor_kitchen" onchange="toggleSub(this, 'sub_floor_kitchen')">
+              <span class="text-sm text-gray-700">厨房地砖</span>
+            </label>
+            <div id="sub_floor_kitchen" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="floor_kitchen_sqft" placeholder="面积" class="w-28 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">sqft</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="floor_bathroom">
+              <span class="text-sm text-gray-700">厕所地砖翻新</span>
+              <span class="text-[10px] text-gray-400">(含在厕所翻新)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- C. Kitchen -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">🍳 C. 厨房工程</h3>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="kitchen_wet" onchange="toggleSub(this, 'sub_kitchen_wet')">
+              <span class="text-sm text-gray-700">湿厨房水泥灶台 + 铝制上下橱</span>
+            </label>
+            <div id="sub_kitchen_wet" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="kitchen_wet_ft" placeholder="长度" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">尺</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="kitchen_dry" onchange="toggleSub(this, 'sub_kitchen_dry')">
+              <span class="text-sm text-gray-700">干厨房家私 + Quartz Stone桌面</span>
+            </label>
+            <div id="sub_kitchen_dry" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="kitchen_dry_ft" placeholder="长度" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">尺</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="kitchen_wall_tiles" onchange="toggleSub(this, 'sub_kitchen_wall_tiles')">
+              <span class="text-sm text-gray-700">厨房墙砖</span>
+            </label>
+            <div id="sub_kitchen_wall_tiles" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="kitchen_wall_sqft" placeholder="面积" class="w-24 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">sqft</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- D. Bathroom -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">🚿 D. 厕所翻新</h3>
+        
+        <div>
+          <label class="custom-check flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" data-item="bathroom_reno" onchange="toggleSub(this, 'sub_bathroom_reno')">
+            <span class="text-sm text-gray-700">厕所全面翻新</span>
+          </label>
+          <div id="sub_bathroom_reno" class="sub-options pl-9">
+            <div class="flex items-center gap-2">
+              <label class="text-xs text-gray-500">数量：</label>
+              <select id="bathroom_count" class="border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <option value="1">1 间</option>
+                <option value="2">2 间</option>
+                <option value="3">3 间</option>
+                <option value="4">4 间</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- E. Furniture -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">🪑 E. 家私定制</h3>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="tv_console" onchange="toggleSub(this, 'sub_tv_console')">
+              <span class="text-sm text-gray-700">电视柜</span>
+            </label>
+            <div id="sub_tv_console" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="tv_console_ft" placeholder="长度" value="8" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">尺</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="wardrobe" onchange="toggleSub(this, 'sub_wardrobe')">
+              <span class="text-sm text-gray-700">衣柜</span>
+            </label>
+            <div id="sub_wardrobe" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="wardrobe_ft" placeholder="长度" value="8" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">尺</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="storage_cab" onchange="toggleSub(this, 'sub_storage_cab')">
+              <span class="text-sm text-gray-700">收纳柜</span>
+            </label>
+            <div id="sub_storage_cab" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="storage_cab_ft" placeholder="长度" value="4" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">尺</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="shoe_cab" onchange="toggleSub(this, 'sub_shoe_cab')">
+              <span class="text-sm text-gray-700">鞋柜</span>
+            </label>
+            <div id="sub_shoe_cab" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="shoe_cab_ft" placeholder="长度" value="4" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">尺</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="vanity">
+              <span class="text-sm text-gray-700">化妆台</span>
+            </label>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="study_desk" onchange="toggleSub(this, 'sub_study_desk')">
+              <span class="text-sm text-gray-700">书桌</span>
+            </label>
+            <div id="sub_study_desk" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="study_desk_ft" placeholder="长度" value="4" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">尺</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- F. Ceiling -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">💡 F. 天花板</h3>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="ceiling_flat" onchange="toggleSub(this, 'sub_ceiling_flat')">
+              <span class="text-sm text-gray-700">石膏平板</span>
+            </label>
+            <div id="sub_ceiling_flat" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="ceiling_flat_sqft" placeholder="面积(自动)" class="w-28 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">sqft</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="ceiling_lbox" onchange="toggleSub(this, 'sub_ceiling_lbox')">
+              <span class="text-sm text-gray-700">L-box设计</span>
+            </label>
+            <div id="sub_ceiling_lbox" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="ceiling_lbox_sqft" placeholder="面积(自动)" class="w-28 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">sqft</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- G. Aluminium / Doors -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">🚪 G. 铝制 / 门窗</h3>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="landing_window" onchange="toggleSub(this, 'sub_landing_window')">
+              <span class="text-sm text-gray-700">落地窗</span>
+            </label>
+            <div id="sub_landing_window" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="landing_window_qty" placeholder="数量" value="1" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">组</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="main_door">
+              <span class="text-sm text-gray-700">大门更改</span>
+            </label>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="security_door">
+              <span class="text-sm text-gray-700">防盗门</span>
+            </label>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="sliding_door" onchange="toggleSub(this, 'sub_sliding_door')">
+              <span class="text-sm text-gray-700">铝制推拉门</span>
+            </label>
+            <div id="sub_sliding_door" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="sliding_door_ft" placeholder="宽度" value="8" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">尺</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- H. Electrical -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">⚡ H. 水电工程</h3>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="elec_light" onchange="toggleSub(this, 'sub_elec_light')">
+              <span class="text-sm text-gray-700">Light points</span>
+            </label>
+            <div id="sub_elec_light" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="elec_light_qty" placeholder="数量" value="10" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">个</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="elec_fan" onchange="toggleSub(this, 'sub_elec_fan')">
+              <span class="text-sm text-gray-700">Fan points</span>
+            </label>
+            <div id="sub_elec_fan" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="elec_fan_qty" placeholder="数量" value="4" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">个</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="elec_13a" onchange="toggleSub(this, 'sub_elec_13a')">
+              <span class="text-sm text-gray-700">13A points</span>
+            </label>
+            <div id="sub_elec_13a" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="elec_13a_qty" placeholder="数量" value="10" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">个</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="elec_20a" onchange="toggleSub(this, 'sub_elec_20a')">
+              <span class="text-sm text-gray-700">20A points</span>
+            </label>
+            <div id="sub_elec_20a" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="elec_20a_qty" placeholder="数量" value="2" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">个</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- I. Painting -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">🎨 I. 油漆</h3>
+        
+        <div>
+          <label class="custom-check flex items-center gap-3 cursor-pointer">
+            <input type="checkbox" data-item="painting">
+            <span class="text-sm text-gray-700">全屋油漆</span>
+            <span class="text-[10px] text-gray-400">(按面积自动估算)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- J. Others -->
+      <div class="category-card bg-white rounded-2xl shadow-sm p-4 mb-3">
+        <h3 class="font-semibold text-primary text-sm mb-3 flex items-center gap-2">🔧 J. 其他</h3>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="wall_building" onchange="toggleSub(this, 'sub_wall_building')">
+              <span class="text-sm text-gray-700">封墙工程</span>
+            </label>
+            <div id="sub_wall_building" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="wall_building_sqft" placeholder="面积" class="w-24 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">sqft</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="pillar_mod" onchange="toggleSub(this, 'sub_pillar_mod')">
+              <span class="text-sm text-gray-700">柱子更改</span>
+            </label>
+            <div id="sub_pillar_mod" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="pillar_mod_qty" placeholder="数量" value="1" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">根</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="custom-check flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" data-item="grilles" onchange="toggleSub(this, 'sub_grilles')">
+              <span class="text-sm text-gray-700">铁花/栏杆</span>
+            </label>
+            <div id="sub_grilles" class="sub-options pl-9">
+              <div class="flex items-center gap-2">
+                <input type="number" id="grilles_qty" placeholder="数量" value="1" class="w-20 border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-primary/30">
+                <span class="text-xs text-gray-400">组</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex gap-3">
+      <button onclick="goToStep(1)" class="flex-1 bg-gray-100 text-gray-600 py-3.5 rounded-xl font-semibold text-sm">← 上一步</button>
+      <button onclick="goToStep(3)" class="flex-[2] btn-primary bg-primary text-white py-3.5 rounded-xl font-semibold text-sm shadow-md">查看估价 →</button>
+    </div>
+  </div>
+
+  <!-- Step 3: Estimate -->
+  <div class="step-panel" id="step3">
+    <div class="bg-white rounded-2xl shadow-sm p-5 mb-4">
+      <h2 class="text-lg font-semibold text-primary mb-1">💰 估价结果</h2>
+      <p class="text-sm text-gray-400 mb-4">基于您的选择，以下为预估费用</p>
+
+      <!-- House Info Summary -->
+      <div class="bg-accent rounded-xl p-3 mb-4">
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-500">房屋类型</span>
+          <span id="summaryType" class="font-medium text-primary">-</span>
+        </div>
+        <div class="flex justify-between text-sm mt-1">
+          <span class="text-gray-500">面积</span>
+          <span id="summarySize" class="font-medium text-primary">-</span>
+        </div>
+        <div class="flex justify-between text-sm mt-1">
+          <span class="text-gray-500">地区</span>
+          <span id="summaryArea" class="font-medium text-primary">-</span>
+        </div>
+      </div>
+
+      <!-- Itemized List -->
+      <div id="estimateList" class="space-y-2 mb-4">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Divider -->
+      <div class="border-t-2 border-primary/20 my-4"></div>
+
+      <!-- Total -->
+      <div class="bg-primary/5 rounded-xl p-4">
+        <div class="text-center">
+          <p class="text-sm text-gray-500 mb-1">预估总费用</p>
+          <p class="text-2xl font-bold text-primary" id="totalRange">RM 0 - RM 0</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-gray-400 text-center mt-3 leading-relaxed">
+        ⚠️ 以上价格仅供参考，实际报价需上门量房后确认。<br>
+        价格会根据材料等级、施工难度等因素调整。
+      </p>
+    </div>
+
+    <button onclick="goToStep(4)" class="btn-primary pulse-btn w-full bg-primary text-white py-3.5 rounded-xl font-semibold text-sm shadow-md mb-3">
+      📞 获取精准报价
+    </button>
+    <div class="flex gap-3">
+      <button onclick="goToStep(2)" class="flex-1 bg-gray-100 text-gray-600 py-3 rounded-xl font-semibold text-sm">← 修改项目</button>
+    </div>
+  </div>
+
+  <!-- Step 4: Contact -->
+  <div class="step-panel" id="step4">
+    <div class="bg-white rounded-2xl shadow-sm p-5 mb-4" id="contactForm">
+      <h2 class="text-lg font-semibold text-primary mb-1">📞 留下联系方式</h2>
+      <p class="text-sm text-gray-400 mb-5">我们会尽快与您联系，为您提供精准报价</p>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">姓名 <span class="text-red-400">*</span></label>
+          <input type="text" id="contactName" placeholder="您的名字" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">电话号码 <span class="text-red-400">*</span></label>
+          <input type="tel" id="contactPhone" placeholder="例：012-3456789" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">WhatsApp号码</label>
+          <label class="flex items-center gap-2 mb-2 cursor-pointer">
+            <input type="checkbox" id="sameAsPhone" onchange="toggleWhatsApp()" checked class="rounded">
+            <span class="text-xs text-gray-500">同电话号码</span>
+          </label>
+          <input type="tel" id="contactWhatsApp" placeholder="WhatsApp号码" disabled class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-100 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary disabled:opacity-50">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">地址 <span class="text-xs text-gray-400">(选填)</span></label>
+          <input type="text" id="contactAddress" placeholder="您的地址" class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">备注 <span class="text-xs text-gray-400">(选填)</span></label>
+          <textarea id="contactNotes" rows="3" placeholder="其他需求或说明..." class="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary resize-none"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Success Message (hidden initially) -->
+    <div id="successMsg" class="hidden">
+      <div class="bg-white rounded-2xl shadow-sm p-8 text-center">
+        <svg class="success-circle w-20 h-20 mx-auto mb-4" viewBox="0 0 80 80">
+          <circle cx="40" cy="40" r="38" fill="none" stroke="#22c55e" stroke-width="3"/>
+          <path class="success-check" d="M24 42 L35 53 L56 28" fill="none" stroke="#22c55e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h3 class="text-xl font-bold text-gray-800 mb-2">提交成功！</h3>
+        <p class="text-sm text-gray-500 leading-relaxed">
+          感谢您的咨询！<br>
+          我们会在 <strong>24小时内</strong> 联系您。
+        </p>
+        <div class="mt-6 p-4 bg-green-50 rounded-xl">
+          <p class="text-xs text-green-700">
+            顾问 Alvin 将亲自为您服务<br>
+            📱 请保持电话畅通
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div id="contactButtons" class="flex gap-3">
+      <button onclick="goToStep(3)" class="flex-1 bg-gray-100 text-gray-600 py-3.5 rounded-xl font-semibold text-sm">← 返回</button>
+      <button onclick="submitForm()" id="submitBtn" class="flex-[2] btn-primary bg-primary text-white py-3.5 rounded-xl font-semibold text-sm shadow-md">
+        提交咨询
+      </button>
+    </div>
+  </div>
+
+</main>
+
+<!-- Footer -->
+<footer class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 py-2 text-center z-30">
+  <p class="text-[10px] text-gray-400">© 2026 ART CREATION DESIGN & BUILD · Johor Bahru</p>
+</footer>
+
+<script>
+const TELEGRAM_BOT_TOKEN = 'YOUR_BOT_TOKEN';
+const TELEGRAM_CHAT_ID = 'YOUR_CHAT_ID';
+
+let currentStep = 1;
+
+const houseTypeLabels = {
+  single_storey: '单层排屋',
+  double_storey: '双层排屋',
+  semi_d: '半独立式',
+  bungalow: '独立式/Bungalow',
+  condo: '公寓/Condo'
+};
+
+// Default rear extension estimates by house type
+const defaultRearExt = {
+  single_storey: 200, double_storey: 200, semi_d: 300, bungalow: 400, condo: 0
+};
+
+// Pricing mid-values
+const PRICE = {
+  ext_rear: 185,        // per sqft
+  ext_balcony: 73,      // per sqft
+  ext_bathroom: 13000,  // per unit
+  floor_living: 25,     // per sqft
+  floor_porch: 21,      // per sqft
+  floor_kitchen: 22,    // per sqft
+  kitchen_wet: 820,     // per ft
+  kitchen_dry: 1260,    // per ft
+  kitchen_wall_tiles: 17, // per sqft
+  bathroom_reno: 13000, // per unit
+  tv_console: 550,      // per ft
+  wardrobe: 1000,       // per ft
+  storage_cab: 1050,    // per ft
+  shoe_cab: 1050,       // per ft
+  vanity: 4200,         // per set
+  study_desk: 1020,     // per ft
+  ceiling_flat: 5.50,   // per sqft
+  ceiling_lbox: 8,      // per sqft
+  landing_window: 5000, // per unit
+  main_door: 3000,      // per unit
+  security_door: 2300,  // per unit
+  sliding_door: 900,    // per ft
+  elec_light: 95,       // per nos
+  elec_fan: 130,        // per nos
+  elec_13a: 110,        // per nos
+  elec_20a: 280,        // per nos
+  painting: 4.5,        // per sqft of floor area
+  wall_building: 35,    // per sqft
+  pillar_mod: 2750,     // per unit
+  grilles: 2800,        // per set
+};
+
+const itemLabels = {
+  ext_rear: '后院扩建',
+  ext_balcony: '阳台扩建',
+  ext_bathroom: '厕所扩建',
+  floor_living: '客厅/饭厅地砖',
+  floor_porch: '车房地砖',
+  floor_kitchen: '厨房地砖',
+  kitchen_wet: '湿厨房灶台+铝制橱柜',
+  kitchen_dry: '干厨房+Quartz Stone',
+  kitchen_wall_tiles: '厨房墙砖',
+  bathroom_reno: '厕所翻新',
+  tv_console: '电视柜',
+  wardrobe: '衣柜',
+  storage_cab: '收纳柜',
+  shoe_cab: '鞋柜',
+  vanity: '化妆台',
+  study_desk: '书桌',
+  ceiling_flat: '石膏平板天花板',
+  ceiling_lbox: 'L-box天花板',
+  landing_window: '落地窗',
+  main_door: '大门更改',
+  security_door: '防盗门',
+  sliding_door: '铝制推拉门',
+  elec_light: 'Light points',
+  elec_fan: 'Fan points',
+  elec_13a: '13A points',
+  elec_20a: '20A points',
+  painting: '全屋油漆',
+  wall_building: '封墙工程',
+  pillar_mod: '柱子更改',
+  grilles: '铁花/栏杆',
+};
+
+function setSize(val) {
+  document.getElementById('houseSize').value = val;
+  document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  autoFillDefaults();
+}
+
+function autoFillDefaults() {
+  const size = parseInt(document.getElementById('houseSize').value) || 0;
+  const type = document.getElementById('houseType').value;
+  // Auto-fill some defaults
+  if (size > 0) {
+    const livingArea = Math.round(size * 0.4);
+    const porchArea = Math.round(size * 0.12);
+    const kitchenArea = Math.round(size * 0.12);
+    const kitchenWallArea = Math.round(kitchenArea * 1.5);
+    
+    document.getElementById('floor_living_sqft').placeholder = `≈${livingArea} sqft`;
+    document.getElementById('floor_porch_sqft').placeholder = `≈${porchArea} sqft`;
+    document.getElementById('floor_kitchen_sqft').placeholder = `≈${kitchenArea} sqft`;
+    document.getElementById('kitchen_wall_sqft').placeholder = `≈${kitchenWallArea} sqft`;
+    document.getElementById('ceiling_flat_sqft').placeholder = `≈${livingArea} sqft`;
+    document.getElementById('ceiling_lbox_sqft').placeholder = `≈${livingArea} sqft`;
+  }
+  if (type && defaultRearExt[type]) {
+    document.getElementById('ext_rear_sqft').placeholder = `≈${defaultRearExt[type]} sqft`;
+  }
+}
+
+document.getElementById('houseSize').addEventListener('input', autoFillDefaults);
+document.getElementById('houseType').addEventListener('change', autoFillDefaults);
+
+function toggleSub(checkbox, subId) {
+  const sub = document.getElementById(subId);
+  if (checkbox.checked) {
+    sub.classList.add('open');
+  } else {
+    sub.classList.remove('open');
+  }
+}
+
+function toggleWhatsApp() {
+  const same = document.getElementById('sameAsPhone').checked;
+  const wa = document.getElementById('contactWhatsApp');
+  wa.disabled = same;
+  if (same) {
+    wa.value = '';
+    wa.classList.add('bg-gray-100');
+  } else {
+    wa.classList.remove('bg-gray-100');
+  }
+}
+
+function goToStep(step) {
+  // Validation
+  if (step > 1 && currentStep === 1) {
+    const type = document.getElementById('houseType').value;
+    const size = document.getElementById('houseSize').value;
+    const area = document.getElementById('area').value;
+    if (!type || !size || !area) {
+      showToast('请填写所有必填项');
+      return;
+    }
+  }
+
+  if (step === 3) {
+    // Check if any item selected
+    const checked = document.querySelectorAll('input[data-item]:checked');
+    if (checked.length === 0) {
+      showToast('请至少选择一个装修项目');
+      return;
+    }
+    calculateEstimate();
+  }
+
+  // Update panels
+  document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`step${step}`).classList.add('active');
+
+  // Update progress
+  document.querySelectorAll('.progress-dot').forEach(dot => {
+    const s = parseInt(dot.dataset.step);
+    dot.classList.remove('completed', 'current');
+    if (s < step) {
+      dot.classList.add('completed');
+    } else if (s === step) {
+      dot.classList.add('current');
+    }
+  });
+
+  // Progress line
+  const fill = ((step - 1) / 3) * 100;
+  document.getElementById('progressFill').style.width = fill + '%';
+
+  currentStep = step;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function getVal(id, fallback) {
+  const el = document.getElementById(id);
+  if (!el) return fallback || 0;
+  const v = parseFloat(el.value);
+  if (!isNaN(v) && v > 0) return v;
+  // Try extracting from placeholder
+  if (fallback) return fallback;
+  const ph = el.placeholder;
+  const m = ph.match(/≈(\d+)/);
+  return m ? parseInt(m[1]) : 0;
+}
+
+function calculateEstimate() {
+  const size = parseInt(document.getElementById('houseSize').value) || 1000;
+  const type = document.getElementById('houseType').value;
+  const houseLabel = houseTypeLabels[type] || '-';
+  const areaLabel = document.getElementById('area').value;
+
+  document.getElementById('summaryType').textContent = houseLabel;
+  document.getElementById('summarySize').textContent = size + ' sqft';
+  document.getElementById('summaryArea').textContent = areaLabel;
+
+  const livingArea = Math.round(size * 0.4);
+  const porchArea = Math.round(size * 0.12);
+  const kitchenArea = Math.round(size * 0.12);
+  const kitchenWallArea = Math.round(kitchenArea * 1.5);
+  const rearDefault = defaultRearExt[type] || 200;
+
+  const items = [];
+  const checked = document.querySelectorAll('input[data-item]:checked');
+
+  checked.forEach(cb => {
+    const key = cb.dataset.item;
+    let mid = 0;
+    let detail = '';
+
+    switch(key) {
+      case 'ext_rear': {
+        const sqft = getVal('ext_rear_sqft', rearDefault);
+        mid = sqft * PRICE.ext_rear;
+        detail = `${sqft} sqft × RM${PRICE.ext_rear}`;
+        break;
+      }
+      case 'ext_balcony': {
+        const sqft = getVal('ext_balcony_sqft', 100);
+        mid = sqft * PRICE.ext_balcony;
+        detail = `${sqft} sqft × RM${PRICE.ext_balcony}`;
+        break;
+      }
+      case 'ext_bathroom':
+        mid = PRICE.ext_bathroom;
+        detail = '1 间';
+        break;
+      case 'floor_living': {
+        const sqft = getVal('floor_living_sqft', livingArea);
+        mid = sqft * PRICE.floor_living;
+        detail = `${sqft} sqft × RM${PRICE.floor_living}`;
+        break;
+      }
+      case 'floor_porch': {
+        const sqft = getVal('floor_porch_sqft', porchArea);
+        mid = sqft * PRICE.floor_porch;
+        detail = `${sqft} sqft × RM${PRICE.floor_porch}`;
+        break;
+      }
+      case 'floor_kitchen': {
+        const sqft = getVal('floor_kitchen_sqft', kitchenArea);
+        mid = sqft * PRICE.floor_kitchen;
+        detail = `${sqft} sqft × RM${PRICE.floor_kitchen}`;
+        break;
+      }
+      case 'floor_bathroom':
+        // included in bathroom reno
+        mid = 0;
+        detail = '含在厕所翻新内';
+        break;
+      case 'kitchen_wet': {
+        const ft = getVal('kitchen_wet_ft', 10);
+        mid = ft * PRICE.kitchen_wet;
+        detail = `${ft} 尺 × RM${PRICE.kitchen_wet}`;
+        break;
+      }
+      case 'kitchen_dry': {
+        const ft = getVal('kitchen_dry_ft', 8);
+        mid = ft * PRICE.kitchen_dry;
+        detail = `${ft} 尺 × RM${PRICE.kitchen_dry}`;
+        break;
+      }
+      case 'kitchen_wall_tiles': {
+        const sqft = getVal('kitchen_wall_sqft', kitchenWallArea);
+        mid = sqft * PRICE.kitchen_wall_tiles;
+        detail = `${sqft} sqft × RM${PRICE.kitchen_wall_tiles}`;
+        break;
+      }
+      case 'bathroom_reno': {
+        const count = parseInt(document.getElementById('bathroom_count').value) || 1;
+        mid = count * PRICE.bathroom_reno;
+        detail = `${count} 间 × RM${PRICE.bathroom_reno.toLocaleString()}`;
+        break;
+      }
+      case 'tv_console': {
+        const ft = getVal('tv_console_ft', 8);
+        mid = ft * PRICE.tv_console;
+        detail = `${ft} 尺 × RM${PRICE.tv_console}`;
+        break;
+      }
+      case 'wardrobe': {
+        const ft = getVal('wardrobe_ft', 8);
+        mid = ft * PRICE.wardrobe;
+        detail = `${ft} 尺 × RM${PRICE.wardrobe.toLocaleString()}`;
+        break;
+      }
+      case 'storage_cab': {
+        const ft = getVal('storage_cab_ft', 4);
+        mid = ft * PRICE.storage_cab;
+        detail = `${ft} 尺 × RM${PRICE.storage_cab.toLocaleString()}`;
+        break;
+      }
+      case 'shoe_cab': {
+        const ft = getVal('shoe_cab_ft', 4);
+        mid = ft * PRICE.shoe_cab;
+        detail = `${ft} 尺 × RM${PRICE.shoe_cab.toLocaleString()}`;
+        break;
+      }
+      case 'vanity':
+        mid = PRICE.vanity;
+        detail = '1 套';
+        break;
+      case 'study_desk': {
+        const ft = getVal('study_desk_ft', 4);
+        mid = ft * PRICE.study_desk;
+        detail = `${ft} 尺 × RM${PRICE.study_desk.toLocaleString()}`;
+        break;
+      }
+      case 'ceiling_flat': {
+        const sqft = getVal('ceiling_flat_sqft', livingArea);
+        mid = sqft * PRICE.ceiling_flat;
+        detail = `${sqft} sqft × RM${PRICE.ceiling_flat}`;
+        break;
+      }
+      case 'ceiling_lbox': {
+        const sqft = getVal('ceiling_lbox_sqft', livingArea);
+        mid = sqft * PRICE.ceiling_lbox;
+        detail = `${sqft} sqft × RM${PRICE.ceiling_lbox}`;
+        break;
+      }
+      case 'landing_window': {
+        const qty = getVal('landing_window_qty', 1);
+        mid = qty * PRICE.landing_window;
+        detail = `${qty} 组 × RM${PRICE.landing_window.toLocaleString()}`;
+        break;
+      }
+      case 'main_door':
+        mid = PRICE.main_door;
+        detail = '1 组';
+        break;
+      case 'security_door':
+        mid = PRICE.security_door;
+        detail = '1 扇';
+        break;
+      case 'sliding_door': {
+        const ft = getVal('sliding_door_ft', 8);
+        mid = ft * PRICE.sliding_door;
+        detail = `${ft} 尺 × RM${PRICE.sliding_door}`;
+        break;
+      }
+      case 'elec_light': {
+        const qty = getVal('elec_light_qty', 10);
+        mid = qty * PRICE.elec_light;
+        detail = `${qty} 个 × RM${PRICE.elec_light}`;
+        break;
+      }
+      case 'elec_fan': {
+        const qty = getVal('elec_fan_qty', 4);
+        mid = qty * PRICE.elec_fan;
+        detail = `${qty} 个 × RM${PRICE.elec_fan}`;
+        break;
+      }
+      case 'elec_13a': {
+        const qty = getVal('elec_13a_qty', 10);
+        mid = qty * PRICE.elec_13a;
+        detail = `${qty} 个 × RM${PRICE.elec_13a}`;
+        break;
+      }
+      case 'elec_20a': {
+        const qty = getVal('elec_20a_qty', 2);
+        mid = qty * PRICE.elec_20a;
+        detail = `${qty} 个 × RM${PRICE.elec_20a}`;
+        break;
+      }
+      case 'painting':
+        mid = size * PRICE.painting;
+        detail = `${size} sqft × RM${PRICE.painting}`;
+        break;
+      case 'wall_building': {
+        const sqft = getVal('wall_building_sqft', 100);
+        mid = sqft * PRICE.wall_building;
+        detail = `${sqft} sqft × RM${PRICE.wall_building}`;
+        break;
+      }
+      case 'pillar_mod': {
+        const qty = getVal('pillar_mod_qty', 1);
+        mid = qty * PRICE.pillar_mod;
+        detail = `${qty} 根 × RM${PRICE.pillar_mod.toLocaleString()}`;
+        break;
+      }
+      case 'grilles': {
+        const qty = getVal('grilles_qty', 1);
+        mid = qty * PRICE.grilles;
+        detail = `${qty} 组 × RM${PRICE.grilles.toLocaleString()}`;
+        break;
+      }
+    }
+
+    if (mid > 0) {
+      items.push({
+        key,
+        label: itemLabels[key],
+        mid,
+        low: Math.round(mid * 0.85),
+        high: Math.round(mid * 1.15),
+        detail
+      });
+    } else if (key === 'floor_bathroom') {
+      items.push({
+        key,
+        label: itemLabels[key],
+        mid: 0,
+        low: 0,
+        high: 0,
+        detail: '含在厕所翻新内'
+      });
+    }
+  });
+
+  // Render
+  const list = document.getElementById('estimateList');
+  list.innerHTML = '';
+
+  let totalLow = 0, totalHigh = 0;
+
+  items.forEach((item, i) => {
+    totalLow += item.low;
+    totalHigh += item.high;
+
+    const row = document.createElement('div');
+    row.className = 'estimate-row flex justify-between items-start py-2 border-b border-gray-50';
+    row.style.animationDelay = (i * 0.05) + 's';
+    row.style.transform = 'translateX(-10px)';
+
+    if (item.mid === 0) {
+      row.innerHTML = `
+        <div>
+          <p class="text-sm text-gray-700">${item.label}</p>
+          <p class="text-[10px] text-gray-400">${item.detail}</p>
+        </div>
+        <span class="text-xs text-gray-400 mt-1">—</span>
+      `;
+    } else {
+      row.innerHTML = `
+        <div>
+          <p class="text-sm text-gray-700">${item.label}</p>
+          <p class="text-[10px] text-gray-400">${item.detail}</p>
+        </div>
+        <div class="text-right flex-shrink-0 ml-3">
+          <p class="text-sm font-semibold text-primary">RM ${item.low.toLocaleString()} - ${item.high.toLocaleString()}</p>
+        </div>
+      `;
+    }
+    list.appendChild(row);
+  });
+
+  document.getElementById('totalRange').textContent = `RM ${totalLow.toLocaleString()} - RM ${totalHigh.toLocaleString()}`;
+}
+
+function buildSummaryText() {
+  const type = houseTypeLabels[document.getElementById('houseType').value] || '-';
+  const size = document.getElementById('houseSize').value;
+  const area = document.getElementById('area').value;
+  
+  let text = `🏠 新客户咨询 - 装修估价\n`;
+  text += `━━━━━━━━━━━━━━━━\n`;
+  text += `📋 房屋信息\n`;
+  text += `  类型：${type}\n`;
+  text += `  面积：${size} sqft\n`;
+  text += `  地区：${area}\n\n`;
+
+  const name = document.getElementById('contactName').value;
+  const phone = document.getElementById('contactPhone').value;
+  const samePhone = document.getElementById('sameAsPhone').checked;
+  const wa = samePhone ? phone : (document.getElementById('contactWhatsApp').value || phone);
+  const address = document.getElementById('contactAddress').value;
+  const notes = document.getElementById('contactNotes').value;
+
+  text += `👤 客户信息\n`;
+  text += `  姓名：${name}\n`;
+  text += `  电话：${phone}\n`;
+  text += `  WhatsApp：${wa}\n`;
+  if (address) text += `  地址：${address}\n`;
+  if (notes) text += `  备注：${notes}\n`;
+  text += `\n`;
+
+  text += `🔧 选择项目 & 预估费用\n`;
+  text += `━━━━━━━━━━━━━━━━\n`;
+
+  const rows = document.querySelectorAll('#estimateList .estimate-row');
+  rows.forEach(row => {
+    const label = row.querySelector('.text-gray-700')?.textContent || '';
+    const price = row.querySelector('.text-primary')?.textContent || '—';
+    text += `  ✅ ${label}: ${price}\n`;
+  });
+
+  text += `\n💰 预估总费用：${document.getElementById('totalRange').textContent}\n`;
+  text += `━━━━━━━━━━━━━━━━\n`;
+  text += `📅 ${new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Kuala_Lumpur' })}\n`;
+  text += `🤖 来源：装修估价器`;
+
+  return text;
+}
+
+async function submitForm() {
+  const name = document.getElementById('contactName').value.trim();
+  const phone = document.getElementById('contactPhone').value.trim();
+
+  if (!name || !phone) {
+    showToast('请填写姓名和电话号码');
+    return;
+  }
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="animate-pulse">提交中...</span>';
+
+  const text = buildSummaryText();
+
+  try {
+    if (TELEGRAM_BOT_TOKEN !== 'YOUR_BOT_TOKEN') {
+      await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: TELEGRAM_CHAT_ID,
+          text: text,
+          parse_mode: 'HTML'
+        })
+      });
+    }
+  } catch (e) {
+    console.log('Telegram send failed:', e);
+  }
+
+  // Show success
+  document.getElementById('contactForm').classList.add('hidden');
+  document.getElementById('contactButtons').classList.add('hidden');
+  document.getElementById('successMsg').classList.remove('hidden');
+}
+
+function showToast(msg) {
+  const toast = document.createElement('div');
+  toast.className = 'fixed top-20 left-1/2 -translate-x-1/2 bg-red-500 text-white px-4 py-2 rounded-xl text-sm shadow-lg z-50 animate-bounce';
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 2500);
+}
+</script>
+</body>
+</html>
