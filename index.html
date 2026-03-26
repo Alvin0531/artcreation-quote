@@ -68,6 +68,13 @@ input[type="number"]::-webkit-outer-spin-button { opacity: 1; }
 
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-thumb { background: #1F4E79; border-radius: 4px; }
+
+/* Admin mode */
+.admin-badge { display: none; }
+body.admin-mode .admin-badge { display: inline-flex; }
+.admin-detail { display: none; }
+body.admin-mode .admin-detail { display: block; }
+body.admin-mode .admin-border { border-left: 3px solid #f59e0b; }
 </style>
 </head>
 <body class="min-h-screen">
@@ -75,11 +82,12 @@ input[type="number"]::-webkit-outer-spin-button { opacity: 1; }
 <!-- Header -->
 <header class="bg-primary text-white sticky top-0 z-50 shadow-lg">
   <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
-    <div>
+    <div id="logoArea" class="cursor-pointer select-none">
       <h1 class="text-lg font-bold tracking-wide">ART CREATION</h1>
       <p class="text-xs text-blue-200 -mt-0.5">DESIGN & BUILD</p>
     </div>
-    <div class="text-right">
+    <div class="text-right flex items-center gap-2">
+      <span class="admin-badge bg-amber-400 text-amber-900 text-[10px] font-bold px-2 py-0.5 rounded-full">ADMIN</span>
       <p class="text-xs text-blue-200">免费估价</p>
     </div>
   </div>
@@ -693,6 +701,33 @@ const TELEGRAM_CHAT_ID = '913877486';
 const WHATSAPP_NUMBER = '60167488531';
 
 let currentStep = 1;
+let adminMode = false;
+let tapCount = 0;
+let tapTimer = null;
+
+// Admin mode: tap logo 5 times within 3 seconds
+document.getElementById('logoArea').addEventListener('click', () => {
+  tapCount++;
+  if (tapTimer) clearTimeout(tapTimer);
+  tapTimer = setTimeout(() => { tapCount = 0; }, 3000);
+  if (tapCount >= 5) {
+    tapCount = 0;
+    adminMode = !adminMode;
+    document.body.classList.toggle('admin-mode', adminMode);
+    showToastColor(adminMode ? '🔓 管理员模式已开启' : '🔒 管理员模式已关闭', adminMode ? '#f59e0b' : '#6b7280');
+    // Re-render estimate if on step 4
+    if (currentStep === 4) calculateEstimate();
+  }
+});
+
+function showToastColor(msg, color) {
+  const toast = document.createElement('div');
+  toast.style.background = color;
+  toast.className = 'fixed top-20 left-1/2 -translate-x-1/2 text-white px-4 py-2 rounded-xl text-sm shadow-lg z-50';
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 2000);
+}
 
 const houseTypeLabels = {
   single_storey: '单层排屋',
@@ -851,63 +886,80 @@ function calculateEstimate() {
   const kitchenWallArea = Math.round(kitchenArea * 1.5);
   const rearDefault = defaultRearExt[type] || 200;
 
-  // Calculate per-item mid values
+  // Item labels for admin detail
+  const ITEM_LABELS = {
+    ext_rear:'后院扩建', ext_balcony:'阳台扩建', ext_bathroom:'厕所扩建',
+    floor_living:'客厅/饭厅地砖', floor_porch:'车房地砖', floor_kitchen:'厨房地砖', floor_bathroom:'厕所地砖',
+    kitchen_wet:'湿厨房灶台+铝橱', kitchen_dry:'干厨房+Quartz', kitchen_wall_tiles:'厨房墙砖',
+    bathroom_reno:'厕所翻新',
+    tv_console:'电视柜', wardrobe:'衣柜', storage_cab:'收纳柜', shoe_cab:'鞋柜', vanity:'化妆台', study_desk:'书桌',
+    ceiling_flat:'石膏平板', ceiling_lbox:'L-box',
+    landing_window:'落地窗', main_door:'大门', security_door:'防盗门', sliding_door:'推拉门',
+    elec_light:'Light points', elec_fan:'Fan points', elec_13a:'13A points', elec_20a:'20A points',
+    painting:'全屋油漆',
+    wall_building:'封墙', pillar_mod:'柱子更改', grilles:'铁花/栏杆',
+  };
+
+  // Calculate per-item mid values + admin detail strings
   const itemMids = {};
+  const itemDetails = {}; // key -> "200 sqft × RM185 = RM37,000"
   const checked = document.querySelectorAll('input[data-item]:checked');
 
   checked.forEach(cb => {
     const key = cb.dataset.item;
-    let mid = 0;
+    let mid = 0, detail = '';
     switch(key) {
-      case 'ext_rear': mid = getVal('ext_rear_sqft', rearDefault) * PRICE.ext_rear; break;
-      case 'ext_balcony': mid = getVal('ext_balcony_sqft', 100) * PRICE.ext_balcony; break;
-      case 'ext_bathroom': mid = PRICE.ext_bathroom; break;
-      case 'floor_living': mid = getVal('floor_living_sqft', livingArea) * PRICE.floor_living; break;
-      case 'floor_porch': mid = getVal('floor_porch_sqft', porchArea) * PRICE.floor_porch; break;
-      case 'floor_kitchen': mid = getVal('floor_kitchen_sqft', kitchenArea) * PRICE.floor_kitchen; break;
-      case 'floor_bathroom': mid = 0; break;
-      case 'kitchen_wet': mid = getVal('kitchen_wet_ft', 10) * PRICE.kitchen_wet; break;
-      case 'kitchen_dry': mid = getVal('kitchen_dry_ft', 8) * PRICE.kitchen_dry; break;
-      case 'kitchen_wall_tiles': mid = getVal('kitchen_wall_sqft', kitchenWallArea) * PRICE.kitchen_wall_tiles; break;
-      case 'bathroom_reno': mid = (parseInt(document.getElementById('bathroom_count').value) || 1) * PRICE.bathroom_reno; break;
-      case 'tv_console': mid = getVal('tv_console_ft', 8) * PRICE.tv_console; break;
-      case 'wardrobe': mid = getVal('wardrobe_ft', 8) * PRICE.wardrobe; break;
-      case 'storage_cab': mid = getVal('storage_cab_ft', 4) * PRICE.storage_cab; break;
-      case 'shoe_cab': mid = getVal('shoe_cab_ft', 4) * PRICE.shoe_cab; break;
-      case 'vanity': mid = PRICE.vanity; break;
-      case 'study_desk': mid = getVal('study_desk_ft', 4) * PRICE.study_desk; break;
-      case 'ceiling_flat': mid = getVal('ceiling_flat_sqft', livingArea) * PRICE.ceiling_flat; break;
-      case 'ceiling_lbox': mid = getVal('ceiling_lbox_sqft', livingArea) * PRICE.ceiling_lbox; break;
-      case 'landing_window': mid = getVal('landing_window_qty', 1) * PRICE.landing_window; break;
-      case 'main_door': mid = PRICE.main_door; break;
-      case 'security_door': mid = PRICE.security_door; break;
-      case 'sliding_door': mid = getVal('sliding_door_ft', 8) * PRICE.sliding_door; break;
-      case 'elec_light': mid = getVal('elec_light_qty', 10) * PRICE.elec_light; break;
-      case 'elec_fan': mid = getVal('elec_fan_qty', 4) * PRICE.elec_fan; break;
-      case 'elec_13a': mid = getVal('elec_13a_qty', 10) * PRICE.elec_13a; break;
-      case 'elec_20a': mid = getVal('elec_20a_qty', 2) * PRICE.elec_20a; break;
-      case 'painting': mid = size * PRICE.painting; break;
-      case 'wall_building': mid = getVal('wall_building_sqft', 100) * PRICE.wall_building; break;
-      case 'pillar_mod': mid = getVal('pillar_mod_qty', 1) * PRICE.pillar_mod; break;
-      case 'grilles': mid = getVal('grilles_qty', 1) * PRICE.grilles; break;
+      case 'ext_rear': { const q = getVal('ext_rear_sqft', rearDefault); mid = q * PRICE.ext_rear; detail = `${q} sqft × RM${PRICE.ext_rear}`; break; }
+      case 'ext_balcony': { const q = getVal('ext_balcony_sqft', 100); mid = q * PRICE.ext_balcony; detail = `${q} sqft × RM${PRICE.ext_balcony}`; break; }
+      case 'ext_bathroom': mid = PRICE.ext_bathroom; detail = `1间 × RM${PRICE.ext_bathroom.toLocaleString()}`; break;
+      case 'floor_living': { const q = getVal('floor_living_sqft', livingArea); mid = q * PRICE.floor_living; detail = `${q} sqft × RM${PRICE.floor_living}`; break; }
+      case 'floor_porch': { const q = getVal('floor_porch_sqft', porchArea); mid = q * PRICE.floor_porch; detail = `${q} sqft × RM${PRICE.floor_porch}`; break; }
+      case 'floor_kitchen': { const q = getVal('floor_kitchen_sqft', kitchenArea); mid = q * PRICE.floor_kitchen; detail = `${q} sqft × RM${PRICE.floor_kitchen}`; break; }
+      case 'floor_bathroom': mid = 0; detail = '含在厕所翻新'; break;
+      case 'kitchen_wet': { const q = getVal('kitchen_wet_ft', 10); mid = q * PRICE.kitchen_wet; detail = `${q}尺 × RM${PRICE.kitchen_wet}`; break; }
+      case 'kitchen_dry': { const q = getVal('kitchen_dry_ft', 8); mid = q * PRICE.kitchen_dry; detail = `${q}尺 × RM${PRICE.kitchen_dry.toLocaleString()}`; break; }
+      case 'kitchen_wall_tiles': { const q = getVal('kitchen_wall_sqft', kitchenWallArea); mid = q * PRICE.kitchen_wall_tiles; detail = `${q} sqft × RM${PRICE.kitchen_wall_tiles}`; break; }
+      case 'bathroom_reno': { const q = parseInt(document.getElementById('bathroom_count').value) || 1; mid = q * PRICE.bathroom_reno; detail = `${q}间 × RM${PRICE.bathroom_reno.toLocaleString()}`; break; }
+      case 'tv_console': { const q = getVal('tv_console_ft', 8); mid = q * PRICE.tv_console; detail = `${q}尺 × RM${PRICE.tv_console}`; break; }
+      case 'wardrobe': { const q = getVal('wardrobe_ft', 8); mid = q * PRICE.wardrobe; detail = `${q}尺 × RM${PRICE.wardrobe.toLocaleString()}`; break; }
+      case 'storage_cab': { const q = getVal('storage_cab_ft', 4); mid = q * PRICE.storage_cab; detail = `${q}尺 × RM${PRICE.storage_cab.toLocaleString()}`; break; }
+      case 'shoe_cab': { const q = getVal('shoe_cab_ft', 4); mid = q * PRICE.shoe_cab; detail = `${q}尺 × RM${PRICE.shoe_cab.toLocaleString()}`; break; }
+      case 'vanity': mid = PRICE.vanity; detail = `1套 × RM${PRICE.vanity.toLocaleString()}`; break;
+      case 'study_desk': { const q = getVal('study_desk_ft', 4); mid = q * PRICE.study_desk; detail = `${q}尺 × RM${PRICE.study_desk.toLocaleString()}`; break; }
+      case 'ceiling_flat': { const q = getVal('ceiling_flat_sqft', livingArea); mid = q * PRICE.ceiling_flat; detail = `${q} sqft × RM${PRICE.ceiling_flat}`; break; }
+      case 'ceiling_lbox': { const q = getVal('ceiling_lbox_sqft', livingArea); mid = q * PRICE.ceiling_lbox; detail = `${q} sqft × RM${PRICE.ceiling_lbox}`; break; }
+      case 'landing_window': { const q = getVal('landing_window_qty', 1); mid = q * PRICE.landing_window; detail = `${q}组 × RM${PRICE.landing_window.toLocaleString()}`; break; }
+      case 'main_door': mid = PRICE.main_door; detail = `1组 × RM${PRICE.main_door.toLocaleString()}`; break;
+      case 'security_door': mid = PRICE.security_door; detail = `1扇 × RM${PRICE.security_door.toLocaleString()}`; break;
+      case 'sliding_door': { const q = getVal('sliding_door_ft', 8); mid = q * PRICE.sliding_door; detail = `${q}尺 × RM${PRICE.sliding_door}`; break; }
+      case 'elec_light': { const q = getVal('elec_light_qty', 10); mid = q * PRICE.elec_light; detail = `${q}个 × RM${PRICE.elec_light}`; break; }
+      case 'elec_fan': { const q = getVal('elec_fan_qty', 4); mid = q * PRICE.elec_fan; detail = `${q}个 × RM${PRICE.elec_fan}`; break; }
+      case 'elec_13a': { const q = getVal('elec_13a_qty', 10); mid = q * PRICE.elec_13a; detail = `${q}个 × RM${PRICE.elec_13a}`; break; }
+      case 'elec_20a': { const q = getVal('elec_20a_qty', 2); mid = q * PRICE.elec_20a; detail = `${q}个 × RM${PRICE.elec_20a}`; break; }
+      case 'painting': mid = size * PRICE.painting; detail = `${size} sqft × RM${PRICE.painting}`; break;
+      case 'wall_building': { const q = getVal('wall_building_sqft', 100); mid = q * PRICE.wall_building; detail = `${q} sqft × RM${PRICE.wall_building}`; break; }
+      case 'pillar_mod': { const q = getVal('pillar_mod_qty', 1); mid = q * PRICE.pillar_mod; detail = `${q}根 × RM${PRICE.pillar_mod.toLocaleString()}`; break; }
+      case 'grilles': { const q = getVal('grilles_qty', 1); mid = q * PRICE.grilles; detail = `${q}组 × RM${PRICE.grilles.toLocaleString()}`; break; }
     }
     itemMids[key] = mid;
+    itemDetails[key] = detail;
   });
 
-  // ===== Aggregate by CATEGORY (hide individual items & unit prices) =====
+  // ===== Aggregate by CATEGORY =====
   const catTotals = {};
+  const catItems = {}; // cat -> [{key, mid, detail}]
   checked.forEach(cb => {
     const cat = cb.dataset.cat;
     const key = cb.dataset.item;
     if (!cat) return;
-    if (!catTotals[cat]) catTotals[cat] = 0;
+    if (!catTotals[cat]) { catTotals[cat] = 0; catItems[cat] = []; }
     catTotals[cat] += (itemMids[key] || 0);
+    catItems[cat].push({ key, mid: itemMids[key] || 0, detail: itemDetails[key] || '' });
   });
 
-  // Sort categories by order
   const sortedCats = Object.keys(catTotals).sort((a, b) => (CAT_LABELS[a]?.order || 99) - (CAT_LABELS[b]?.order || 99));
 
-  // Render category-level rows only
+  // Render
   const list = document.getElementById('estimateList');
   list.innerHTML = '';
   let totalLow = 0, totalHigh = 0;
@@ -920,13 +972,29 @@ function calculateEstimate() {
     totalLow += low;
     totalHigh += high;
 
+    // Category header row (always visible)
     const row = document.createElement('div');
-    row.className = 'estimate-row flex justify-between items-center py-3 border-b border-gray-100';
+    row.className = 'estimate-row py-3 border-b border-gray-100';
     row.style.animationDelay = (i * 0.06) + 's';
     row.style.transform = 'translateX(-10px)';
+
+    let adminHTML = '';
+    if (catItems[cat]) {
+      const detailRows = catItems[cat].filter(it => it.mid > 0).map(it =>
+        `<div class="flex justify-between text-[11px] py-0.5">
+          <span class="text-amber-800">${ITEM_LABELS[it.key] || it.key}</span>
+          <span class="text-amber-700">${it.detail} = <b>RM ${it.mid.toLocaleString()}</b></span>
+        </div>`
+      ).join('');
+      adminHTML = `<div class="admin-detail mt-1 pl-2 admin-border">${detailRows}</div>`;
+    }
+
     row.innerHTML = `
-      <span class="text-sm text-gray-700 font-medium">${CAT_LABELS[cat]?.label || cat}</span>
-      <span class="text-sm font-semibold text-primary">RM ${low.toLocaleString()} - ${high.toLocaleString()}</span>
+      <div class="flex justify-between items-center">
+        <span class="text-sm text-gray-700 font-medium">${CAT_LABELS[cat]?.label || cat}</span>
+        <span class="text-sm font-semibold text-primary">RM ${low.toLocaleString()} - ${high.toLocaleString()}</span>
+      </div>
+      ${adminHTML}
     `;
     list.appendChild(row);
   });
